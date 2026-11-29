@@ -404,6 +404,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	if err != nil {
 		panic(err)
 	}
+	groupMembers.BotSenders = lark.ParseGroupBotSenders(os.Getenv("MULTICA_LARK_GROUP_BOT_SENDERS"))
 	queries := db.New(pool)
 	emailSvc := service.NewEmailService()
 	daemonHub := opts.DaemonHub

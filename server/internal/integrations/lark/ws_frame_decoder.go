@@ -108,14 +108,19 @@ func (d *LarkJSONFrameDecoder) Decode(payload []byte, inst Installation) (Inboun
 		ThreadID: evt.Message.ThreadID,
 	}
 
-	// For operator-enabled group access, the connection's installation is the
-	// authority. Reject malformed or non-human events before enrichment.
-	if d.GroupMembers.Enabled(inst.AppID) && msg.ChatType == ChatTypeGroup && !d.GroupMembers.accepts(inst, msg) {
-		return InboundMessage{}, false, nil
-	}
 	botUnionID := ""
 	if inst.BotUnionID.Valid {
 		botUnionID = inst.BotUnionID.String
+	}
+	if msg.ChatType == ChatTypeGroup {
+		msg.AddressedToBot = containsMention(evt.Message.Mentions, inst.BotOpenID, botUnionID)
+	}
+
+	// For operator-enabled group access, the connection's installation is the
+	// authority. Reject malformed events, and bot-sent events unless the policy
+	// allows bots that explicitly @ this bot, before enrichment.
+	if d.GroupMembers.Enabled(inst.AppID) && msg.ChatType == ChatTypeGroup && !d.GroupMembers.accepts(inst, msg) {
+		return InboundMessage{}, false, nil
 	}
 
 	// text + post are flattened synchronously here (no external calls — the
@@ -137,10 +142,6 @@ func (d *LarkJSONFrameDecoder) Decode(payload []byte, inst Installation) (Inboun
 	// forwarded context) but never touches CommandBody, so `/issue …`
 	// is still parsed against what the user actually typed.
 	msg.CommandBody = msg.Body
-
-	if msg.ChatType == ChatTypeGroup {
-		msg.AddressedToBot = containsMention(evt.Message.Mentions, inst.BotOpenID, botUnionID)
-	}
 
 	return msg, true, nil
 }

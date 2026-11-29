@@ -103,6 +103,52 @@ func TestGroupMemberDecoderBoundary(t *testing.T) {
 	}
 }
 
+// TestGroupMemberDecoderBotSenders: with BotSenders on, a group message from
+// another bot is accepted only when it explicitly @-mentions this bot (a PM
+// Agent handing work to an execution agent). Off by default; a bot's own
+// messages and bot chatter not addressed to this bot are never accepted.
+func TestGroupMemberDecoderBotSenders(t *testing.T) {
+	if !ParseGroupBotSenders(" TRUE ") || !ParseGroupBotSenders("1") || ParseGroupBotSenders("") || ParseGroupBotSenders("no") {
+		t.Fatal("ParseGroupBotSenders")
+	}
+	inst := Installation{AppID: "cli_test", BotOpenID: "ou_bot"}
+	for _, tc := range []struct {
+		botSenders         bool
+		senderType, sender string
+		mentionBot, valid  bool
+	}{
+		{false, "app", "ou_pm", true, false},
+		{true, "app", "ou_pm", true, true},
+		{true, "app", "ou_pm", false, false},
+		{true, "app", "ou_bot", true, false},
+		{true, "user", "ou_a", false, true},
+	} {
+		p, _ := ParseGroupMemberPolicy("cli_test", "2h")
+		p.BotSenders = tc.botSenders
+		d := &LarkJSONFrameDecoder{GroupMembers: p}
+		message := map[string]any{"chat_type": "group", "chat_id": "oc_a", "message_id": "om_a", "message_type": "text",
+			"content": `{"text":"@_user_1 S2-01 派活"}`}
+		if tc.mentionBot {
+			message["mentions"] = []map[string]any{{"key": "@_user_1", "id": map[string]any{"open_id": "ou_bot"}, "name": "执行 Agent"}}
+		}
+		ev := map[string]any{"schema": "2.0", "header": map[string]any{"event_type": "im.message.receive_v1", "app_id": "cli_test"},
+			"event": map[string]any{"sender": map[string]any{"sender_type": tc.senderType, "sender_id": map[string]any{"open_id": tc.sender}},
+				"message": message}}
+		payload, _ := json.Marshal(ev)
+		msg, ok, err := d.Decode(payload, inst)
+		if err != nil || ok != tc.valid {
+			t.Fatalf("bot senders %+v: ok=%v err=%v", tc, ok, err)
+		}
+		if ok && msg.AddressedToBot != tc.mentionBot {
+			t.Fatalf("bot senders %+v: AddressedToBot=%v", tc, msg.AddressedToBot)
+		}
+		// The identity resolver re-checks the raw message the decoder produced.
+		if ok && !p.accepts(inst, msg) {
+			t.Fatalf("bot senders %+v: resolver would reject the decoded message", tc)
+		}
+	}
+}
+
 // TestEnrichGroupRecentContextAttachesSendersFiles: an @-mention in a group
 // carries the recent group history, plus the files the SAME sender posted
 // shortly before — "here's the spec" then "@bot review it" works without a
