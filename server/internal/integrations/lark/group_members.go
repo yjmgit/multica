@@ -67,7 +67,7 @@ func (p GroupMemberPolicy) accepts(inst Installation, msg InboundMessage) bool {
 	switch msg.SenderType {
 	case "user":
 		return true
-	case "app":
+	case "app", "bot": // the receive event reports bots as "bot"; the message APIs say "app"
 		return p.BotSenders && msg.AddressedToBot && string(msg.SenderOpenID) != inst.BotOpenID
 	}
 	return false

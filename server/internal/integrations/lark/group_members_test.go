@@ -119,8 +119,12 @@ func TestGroupMemberDecoderBotSenders(t *testing.T) {
 	}{
 		{false, "app", "ou_pm", true, false},
 		{true, "app", "ou_pm", true, true},
+		{true, "bot", "ou_pm", true, true},
+		{false, "bot", "ou_pm", true, false},
 		{true, "app", "ou_pm", false, false},
+		{true, "bot", "ou_pm", false, false},
 		{true, "app", "ou_bot", true, false},
+		{true, "bot", "ou_bot", true, false},
 		{true, "user", "ou_a", false, true},
 	} {
 		p, _ := ParseGroupMemberPolicy("cli_test", "2h")
