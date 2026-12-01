@@ -70,6 +70,12 @@ type Source struct {
 	// merging; the core treats an empty value as "not available".
 	SenderStableID string
 
+	// SenderIsBot reports that the sender is another bot rather than a
+	// person. Such a sender is never @-mentioned by the reply: the reply
+	// would address that bot, and two agents that both accept bot
+	// @-mentions would then answer each other without end.
+	SenderIsBot bool
+
 	// ThreadID is the platform thread / topic the message belongs to,
 	// when threading applies and the message is inside a thread. Empty
 	// means a top-level conversation message. The core persists it so a

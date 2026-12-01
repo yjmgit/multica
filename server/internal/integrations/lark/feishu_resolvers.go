@@ -234,12 +234,24 @@ func (r *feishuSessionBinder) StartSession(ctx context.Context, p engine.StartSe
 		},
 		Initiator: p.Sender,
 		Body:      p.Message.Text, CommandText: p.Message.CommandText, MessageID: p.Message.MessageID, ThreadID: p.Message.Source.ThreadID,
-		SenderChannelID: p.Message.Source.SenderID,
+		SenderChannelID: replyMentionID(p.Message.Source),
 		ClaimToken:      p.ClaimToken, MediaPendingSeconds: p.MediaPendingSeconds,
 		PersistMessage: p.PersistMessage, HistoryBoundaryPending: p.HistoryBoundaryPending,
 		BeforeCommit: p.BeforeCommit,
 	})
 	return engine.StartSessionResult{SessionID: result.SessionID, BindingID: result.BindingID, RouteRevision: result.RouteRevision, Append: result.Append}, err
+}
+
+// replyMentionID is the sender recorded as this turn's reply target, which the
+// answer @-mentions. A bot sender is recorded as nobody, so the answer goes out
+// without a mention: @-mentioning the bot that triggered the turn addresses it,
+// and two agents that both accept bot @-mentions
+// (MULTICA_LARK_GROUP_BOT_SENDERS) would trigger each other forever.
+func replyMentionID(src channel.Source) string {
+	if src.SenderIsBot {
+		return ""
+	}
+	return src.SenderID
 }
 
 type feishuSessionBinder struct {
@@ -320,7 +332,7 @@ func (r *feishuSessionBinder) AppendMessage(ctx context.Context, p engine.Append
 		CommandText:         commandText,
 		MessageID:           p.Message.MessageID,
 		ThreadID:            p.Message.Source.ThreadID,
-		SenderChannelID:     p.Message.Source.SenderID,
+		SenderChannelID:     replyMentionID(p.Message.Source),
 		ClaimToken:          p.ClaimToken,
 		MediaPendingSeconds: p.MediaPendingSeconds,
 		ForceFresh:          p.Message.ForceFresh,

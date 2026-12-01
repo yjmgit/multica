@@ -225,3 +225,35 @@ func TestFeishuSessionBinder_BindMediaMapping(t *testing.T) {
 		t.Fatalf("media mapping wrong: %+v", got)
 	}
 }
+
+// TestFeishuSessionBinder_BotSenderIsNotTheReplyMention pins the loop guard:
+// the sender recorded as the reply target is @-mentioned by the answer, so a
+// bot sender must be recorded as nobody. Otherwise two agents that both accept
+// bot @-mentions answer each other forever.
+func TestFeishuSessionBinder_BotSenderIsNotTheReplyMention(t *testing.T) {
+	for _, tc := range []struct{ senderType, want string }{
+		{"user", "ou_sender"},
+		{"bot", ""}, // the receive event's spelling
+		{"app", ""}, // the message APIs' spelling
+	} {
+		msg := channelMessageFromLark(InboundMessage{
+			ChatID: "oc_chat", ChatType: ChatTypeGroup, MessageID: "om_1",
+			SenderType: tc.senderType, SenderOpenID: "ou_sender",
+		})
+		if msg.Source.SenderID != "ou_sender" {
+			t.Errorf("%s: Source.SenderID = %q, the sender itself must still be known", tc.senderType, msg.Source.SenderID)
+		}
+		f := &fakeChatSession{}
+		b := &feishuSessionBinder{session: f}
+		if _, err := b.StartSession(context.Background(), engine.StartSessionParams{Message: msg}); err != nil {
+			t.Fatalf("%s: StartSession: %v", tc.senderType, err)
+		}
+		if _, err := b.AppendMessage(context.Background(), engine.AppendParams{SessionID: binderUUID(43), Message: msg}); err != nil {
+			t.Fatalf("%s: AppendMessage: %v", tc.senderType, err)
+		}
+		if f.startIn.SenderChannelID != tc.want || f.appendIn.SenderChannelID != tc.want {
+			t.Errorf("%s: SenderChannelID start=%q append=%q, want %q",
+				tc.senderType, f.startIn.SenderChannelID, f.appendIn.SenderChannelID, tc.want)
+		}
+	}
+}

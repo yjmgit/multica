@@ -19,7 +19,9 @@ type GroupMemberPolicy struct {
 	// BotSenders also accepts group messages sent by another bot, but only when
 	// that message explicitly @-mentions this bot (e.g. a PM Agent handing a
 	// task to an execution agent). A bot's own messages and bot chatter that
-	// does not address this bot are still dropped, so bots cannot loop.
+	// does not address this bot are still dropped. The answer to a bot's
+	// message does not @-mention that bot (replyMentionID), otherwise two
+	// agents would keep addressing each other.
 	// Opt-in via MULTICA_LARK_GROUP_BOT_SENDERS.
 	BotSenders bool
 }
