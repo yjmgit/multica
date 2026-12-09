@@ -271,21 +271,27 @@ func (tc toolContext) mentions(ids []string, mentionRequester bool) ([]string, e
 	return out, nil
 }
 
-// textMessage renders text with leading mentions as either a plain text
-// message or, when it contains markdown, a markdown card — the same choice
-// the reply Patcher makes.
+// textMessage renders text with leading mentions. Plain text goes out as a
+// text message; markdown as a markdown card — the same choice the reply
+// Patcher makes — unless it @-mentions someone. A card's <at> is only drawn:
+// the message's mentions[] stays empty, so a mentioned bot never receives the
+// message (an agent's report @-mentioning a PM Agent was lost this way).
+// Markdown with mentions goes out as a post holding one md element, which
+// renders the same markdown and whose <at> is a real mention.
 func textMessage(text string, mentionOpenIDs []string) (msgType, content string, err error) {
-	if containsMarkdown(text) {
-		body := text
-		for i := len(mentionOpenIDs) - 1; i >= 0; i-- {
-			body = prependMarkdownMention(mentionOpenIDs[i], body)
-		}
-		card, err := markdownCardJSON(body, "")
+	markdown := containsMarkdown(text)
+	if markdown && len(mentionOpenIDs) == 0 {
+		card, err := markdownCardJSON(text, "")
 		return "interactive", card, err
 	}
 	body := text
 	for i := len(mentionOpenIDs) - 1; i >= 0; i-- {
 		body = prependTextMention(mentionOpenIDs[i], body)
+	}
+	if markdown {
+		md := [][]map[string]string{{{"tag": "md", "text": body}}}
+		raw, err := json.Marshal(map[string]any{"zh_cn": map[string]any{"content": md}})
+		return "post", string(raw), err
 	}
 	raw, err := json.Marshal(map[string]string{"text": body})
 	return "text", string(raw), err

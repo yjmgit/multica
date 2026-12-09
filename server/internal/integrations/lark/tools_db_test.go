@@ -612,8 +612,8 @@ func TestParseDocURL(t *testing.T) {
 	}
 }
 
-func TestTextMessageUsesCardForMarkdown(t *testing.T) {
-	msgType, content, err := textMessage("**bold**", []string{"ou_a"})
+func TestTextMessageChoosesFormat(t *testing.T) {
+	msgType, content, err := textMessage("**bold**", nil)
 	var card struct {
 		Body struct {
 			Elements []struct {
@@ -624,8 +624,26 @@ func TestTextMessageUsesCardForMarkdown(t *testing.T) {
 	if err == nil {
 		err = json.Unmarshal([]byte(content), &card)
 	}
-	if err != nil || msgType != "interactive" || len(card.Body.Elements) != 1 || card.Body.Elements[0].Content != "<at id=ou_a></at> **bold**" {
+	if err != nil || msgType != "interactive" || len(card.Body.Elements) != 1 || card.Body.Elements[0].Content != "**bold**" {
 		t.Fatalf("markdown = %q %q %v", msgType, content, err)
+	}
+	// Markdown that @-mentions someone goes out as a post md element: a card's
+	// <at> is display-only (mentions[] stays empty, a mentioned bot gets no
+	// event), a post's is a real mention.
+	msgType, content, err = textMessage("**bold**", []string{"ou_a", "ou_b"})
+	var post map[string]struct {
+		Content [][]struct {
+			Tag  string `json:"tag"`
+			Text string `json:"text"`
+		} `json:"content"`
+	}
+	if err == nil {
+		err = json.Unmarshal([]byte(content), &post)
+	}
+	md := post["zh_cn"].Content
+	if err != nil || msgType != "post" || len(md) != 1 || len(md[0]) != 1 || md[0][0].Tag != "md" ||
+		md[0][0].Text != `<at user_id="ou_a"></at> <at user_id="ou_b"></at> **bold**` {
+		t.Fatalf("markdown with mentions = %q %q %v", msgType, content, err)
 	}
 	msgType, content, err = textMessage("plain", []string{"ou_a", "ou_b"})
 	if err != nil || msgType != "text" || textBody(t, content) != `<at user_id="ou_a"></at> <at user_id="ou_b"></at> plain` {
