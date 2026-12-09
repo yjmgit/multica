@@ -248,6 +248,9 @@ func TestFeishuToolsDB(t *testing.T) {
 		if info.CurrentChat == nil || info.CurrentChat.ChatID != "oc_group" || info.CurrentChat.RequesterOpenID != "ou_asker" {
 			t.Fatalf("context = %+v", info)
 		}
+		if c := info.CurrentChat; c.SenderOpenID != "ou_asker" || c.MessageID != "om_trigger" || c.ThreadID != "" {
+			t.Fatalf("context trigger = %+v", c)
+		}
 		bare, err := f.tools.Context(ctx, f.bareScope)
 		if err != nil || bare.CurrentChat != nil {
 			t.Fatalf("bare context = %+v, %v", bare, err)

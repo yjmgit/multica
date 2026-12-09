@@ -90,8 +90,35 @@ type CurrentChat struct {
 	// RequesterOpenID is the open_id of the person whose message started
 	// this task.
 	RequesterOpenID string `json:"requester_open_id,omitempty"`
+	// SenderOpenID is whoever sent that message, a bot included.
+	// RequesterOpenID stays empty for a bot so --mention-requester never
+	// @-mentions one (see replyMentionID); a caller that only needs to know
+	// who spoke — to check what they may do — reads this instead.
+	SenderOpenID string `json:"sender_open_id,omitempty"`
+	// MessageID is the Feishu message that started this task; ThreadID is
+	// the topic (话题) it was sent in, empty outside a topic.
+	MessageID string `json:"message_id,omitempty"`
+	ThreadID  string `json:"thread_id,omitempty"`
 	// reply keeps messages inside a Lark topic when the session is one.
 	reply ReplyTarget
+}
+
+// triggerSenderID is the open_id of whoever sent the message that started the
+// task. The recorded reply target (LastSenderID) is blank when that sender is
+// a bot; in a group-member session the binding config still names the member
+// — person or bot — the session belongs to, and that member is the sender.
+func triggerSenderID(b ChatSessionBinding) string {
+	if b.LastSenderID.Valid && b.LastSenderID.String != "" {
+		return b.LastSenderID.String
+	}
+	if len(b.Config) == 0 {
+		return ""
+	}
+	var cfg larkBindingConfig
+	if err := json.Unmarshal(b.Config, &cfg); err != nil {
+		return ""
+	}
+	return cfg.MemberOpenID
 }
 
 type toolContext struct {
@@ -116,7 +143,11 @@ func (t *Tools) resolve(ctx context.Context, scope ToolScope) (toolContext, erro
 			LastMessageID: delivery.ChannelMessageID, LastThreadID: delivery.ChannelThreadID,
 			LastSenderID: delivery.ChannelSenderID,
 		}
-		cur := &CurrentChat{ChatID: string(outboundChatID(binding)), ChatType: delivery.ChatType}
+		cur := &CurrentChat{
+			ChatID: string(outboundChatID(binding)), ChatType: delivery.ChatType,
+			SenderOpenID: triggerSenderID(binding),
+			MessageID:    delivery.ChannelMessageID.String, ThreadID: delivery.ChannelThreadID.String,
+		}
 		if delivery.ChannelSenderID.Valid {
 			cur.RequesterOpenID = delivery.ChannelSenderID.String
 		}
